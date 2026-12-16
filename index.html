@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Железо: поиск деталей</title>
+<style>
+:root{--bg:#eceee8;--card:#f8f9f5;--ink:#16201a;--mute:#5d6a60;--line:#c9cfc3;--pcb:#0e4a36;--cu:#b4692b;--onpcb:#f8f9f5}
+@media (prefers-color-scheme:dark){:root{--bg:#101612;--card:#18211b;--ink:#e6ebe3;--mute:#98a59b;--line:#2c3a30;--pcb:#5fc79c;--cu:#e0985a;--onpcb:#101612}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+header.top{padding:28px 24px 8px;max-width:1100px;margin:auto}
+h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.01em}
+h1 span{color:var(--cu)}
+main{max-width:1100px;margin:auto;padding:16px 24px 110px;display:grid;grid-template-columns:260px 1fr;gap:24px}
+@media(max-width:760px){main{grid-template-columns:1fr;padding:12px 14px 110px}header.top{padding:20px 14px 4px}h1{font-size:24px}}
+aside{display:flex;flex-direction:column;gap:14px;align-self:start}
+label{display:flex;flex-direction:column;font-size:14px;color:var(--mute);gap:4px}
+input,select{font:inherit;padding:9px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);min-width:0}
+button{font:inherit;color:inherit}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--pcb);outline-offset:1px}
+.years{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.list{display:flex;flex-direction:column;gap:8px}
+.item{display:flex;gap:8px;align-items:stretch}
+.part{all:unset;box-sizing:border-box;flex:1;min-width:0;display:grid;grid-template-columns:1fr auto;gap:2px 16px;padding:12px 14px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--pcb);border-radius:6px;cursor:pointer}
+.part:hover,.part[aria-expanded=true]{border-left-color:var(--cu)}
+.part:focus-visible{outline:2px solid var(--pcb)}
+.name{font-weight:600;overflow-wrap:anywhere}.meta{color:var(--mute);font-size:14px}.price{text-align:right;font-variant-numeric:tabular-nums;grid-row:1/3;grid-column:2;align-self:center}
+.cmp{flex:none;padding:0 12px;font-size:14px;border:1px solid var(--line);border-radius:6px;background:var(--card);cursor:pointer;max-width:96px;line-height:1.2}
+.cmp[aria-pressed=true]{background:var(--pcb);color:var(--onpcb);border-color:var(--pcb)}
+.detail{padding:12px 14px 14px;background:var(--card);border:1px solid var(--line);border-radius:6px;margin:-4px 0 4px}
+.detail dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;margin:0 0 12px}
+.detail dt{color:var(--mute)}.detail dd{margin:0;overflow-wrap:anywhere}
+table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.empty{color:var(--mute)}
+.pager{display:flex;align-items:center;justify-content:center;gap:16px;margin-top:16px}
+.pager button,.btn{padding:8px 16px;border:1px solid var(--line);border-radius:6px;background:var(--card);cursor:pointer}
+.pager button:hover:not(:disabled),.btn:hover:not(:disabled){border-color:var(--pcb)}.pager button:disabled,.btn:disabled{opacity:.4;cursor:default}
+.btn.main{background:var(--pcb);color:var(--onpcb);border-color:var(--pcb)}
+.tray{position:fixed;left:0;right:0;bottom:0;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));background:var(--card);border-top:2px solid var(--pcb);z-index:5}
+.chips{display:flex;gap:6px;flex-wrap:wrap;flex:1;min-width:0}
+.chip{padding:4px 10px;border:1px solid var(--line);border-radius:999px;background:var(--bg);cursor:pointer;font-size:14px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;max-width:min(92vw,460px);padding:10px 14px;background:var(--ink);color:var(--bg);border-radius:8px;z-index:20;font-size:15px}
+.cmpview{position:fixed;inset:0;background:var(--bg);overflow:auto;z-index:10;padding:0 0 env(safe-area-inset-bottom,0px)}
+.cmpinner{max-width:1100px;margin:auto;padding:16px 16px 48px}
+.cmphead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.cmphead h2{margin:0;font-size:22px}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:6px;background:var(--card)}
+.scroll table{min-width:520px}.scroll th:first-child,.scroll td:first-child{color:var(--mute);white-space:nowrap}
+td.best{font-weight:700;color:var(--pcb)}
+.note{color:var(--mute);font-size:14px;margin:8px 0 0}
+.chart{margin-top:22px}.chart h3{margin:0 0 8px;font-size:17px}
+.bar{display:grid;grid-template-columns:minmax(90px,200px) 1fr;gap:4px 10px;align-items:center;margin:6px 0}
+.bar .lbl{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.track{background:var(--card);border:1px solid var(--line);border-radius:4px;height:26px;position:relative;overflow:hidden}
+.fill{height:100%;background:var(--pcb);opacity:.75}.fill.best{opacity:1;background:var(--cu)}
+.val{position:absolute;left:8px;top:0;line-height:26px;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink);text-shadow:0 0 3px var(--card),0 0 3px var(--card)}
+@media(max-width:760px){.bar{grid-template-columns:1fr}.bar .lbl{white-space:normal}}
+</style>
+</head>
+<body>
+<header class="top"><h1>Железо<span>.</span>поиск</h1></header>
+<p class="note" id="stamp" style="max-width:1100px;margin:0 auto;padding:0 24px">Загрузка данных…</p>
+<main>
+ <aside>
+  <label>Название<input id="q" type="search" placeholder="Например, Ryzen"></label>
+  <label>Тип<select id="cat"><option value="">Все типы</option></select></label>
+  <label id="subwrap" hidden>Подтип<select id="sub"><option value="">Все</option></select></label>
+  <div class="years"><label>Год от<input id="yf" type="number" min="1990" max="2030" inputmode="numeric"></label><label>Год до<input id="yt" type="number" min="1990" max="2030" inputmode="numeric"></label></div>
+ </aside>
+ <section><div id="count" class="meta"></div><div id="list" class="list"></div><div id="pager" class="pager"></div></section>
+</main>
+
+<div id="tray" class="tray" hidden>
+  <div id="chips" class="chips"></div>
+  <button id="goCmp" class="btn main" type="button">Сравнить</button>
+  <button id="clrCmp" class="btn" type="button">Очистить</button>
+</div>
+<div id="toast" class="toast" role="status" hidden></div>
+
+<div id="cmpview" class="cmpview" role="dialog" aria-modal="true" aria-labelledby="cmptitle" hidden>
+  <div class="cmpinner">
+    <div class="cmphead"><h2 id="cmptitle">Сравнение</h2><button id="closeCmp" class="btn" type="button">Закрыть</button></div>
+    <div id="cmpbody"></div>
+  </div>
+</div>
+
+<script>let OFF=null;
+const _col=new Intl.Collator("ru");
+function sortParts(){OFF.parts.sort((a,b)=>_col.compare(a.category,b.category)||((a.pnow==null)-(b.pnow==null))||_col.compare(a.name,b.name))}
+
+const loadData=async()=>{
+  if(!OFF){
+    const r=await fetch("data.json",{cache:"no-cache"});if(!r.ok)throw new Error(r.status);
+    OFF=await r.json();sortParts();
+    const s=document.getElementById("stamp");
+    if(s)s.textContent=(OFF.note?OFF.note+" ":"")+"Данные обновлены: "+OFF.generated.slice(0,16).replace("T"," ")+" UTC";
+  }
+  return OFF;
+};
+
+async function offlineApi(u){
+  await loadData();
+  const url=new URL(u,"http://x"),p=url.searchParams,path=url.pathname;
+  if(path==="/api/categories"){
+    const m={};for(const x of OFF.parts)(m[x.category]??=new Set()).add(x.sub);
+    return Object.fromEntries(Object.keys(m).sort(_col.compare).map(k=>[k,[...m[k]].sort(_col.compare)]));
+  }
+  if(path==="/api/parts"){
+    const q=(p.get("q")||"").toLowerCase(),cat=p.get("category"),sub=p.get("sub"),yf=+p.get("year_from")||0,yt=+p.get("year_to")||0;
+    const per=40,page=Math.max(1,+p.get("page")||1);
+    const f=OFF.parts.filter(x=>(!q||x.name.toLowerCase().includes(q))&&(!cat||x.category===cat)&&(!sub||x.sub===sub)&&(!yf||(x.year&&x.year>=yf))&&(!yt||(x.year&&x.year<=yt)));
+    return {total:f.length,page,pages:Math.max(1,Math.ceil(f.length/per)),items:f.slice((page-1)*per,page*per)};
+  }
+  const m=path.match(/^\/api\/parts\/(\d+)$/);
+  if(m){const x=OFF.parts.find(y=>y.id===+m[1]);if(!x)throw new Error(404);return {...x,prices:[],history:(OFF.hist||{})[x.id]||[]}}
+  throw new Error(404);
+}
+
+const $=id=>document.getElementById(id);
+const api=offlineApi;
+const money=n=>n==null?"—":Number(n).toLocaleString("ru-RU",{maximumFractionDigits:2})+" €";
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
+let cats={},timer,toastTimer;
+const sel=new Map();
+
+async function init(){
+  cats=await api("/api/categories");
+  for(const c of Object.keys(cats))$("cat").add(new Option(c,c));
+  load();
+}
+function fillSub(){
+  const s=$("sub");s.length=1;
+  const subs=cats[$("cat").value]||[];
+  subs.forEach(x=>s.add(new Option(x,x)));
+  $("subwrap").hidden=!subs.length;
+}
+async function load(page=1){
+  const p=new URLSearchParams({q:$("q").value,category:$("cat").value,sub:$("sub").value,page});
+  if($("yf").value)p.set("year_from",$("yf").value);
+  if($("yt").value)p.set("year_to",$("yt").value);
+  $("count").textContent="Загрузка…";
+  let r;
+  try{r=await api("/api/parts?"+p);if(!r.items)throw 0}
+  catch(e){$("count").textContent="Не удалось загрузить данные. Проверь соединение (или окно сервера) и обнови страницу.";return}
+  $("count").textContent="Найдено: "+r.total;
+  const L=$("list");L.replaceChildren();
+  if(!r.items.length){L.append(el("p","empty","Ничего не найдено. Измени запрос или фильтры."));$("pager").replaceChildren();return}
+  for(const x of r.items){
+    const item=el("div","item");
+    const b=el("button","part");b.type="button";b.setAttribute("aria-expanded","false");
+    b.append(el("span","name",x.name),
+             el("span","price",x.pnow==null?"цен пока нет":"от "+money(x.pnow)+(x.offers?" · "+x.offers+" маг.":"")),
+             el("span","meta",[x.category,x.sub,x.year].filter(Boolean).join(" · ")));
+    b.onclick=()=>toggle(item,b,x.id);
+    const c=el("button","cmp");c.type="button";c.dataset.id=x.id;
+    c.onclick=()=>{toggleSel(x)};
+    item.append(b,c);L.append(item);
+  }
+  syncCmpButtons();
+  renderPager(r.page,r.pages);
+}
+function renderPager(page,pages){
+  const P=$("pager");P.replaceChildren();
+  if(pages<2)return;
+  const go=n=>{load(n);window.scrollTo({top:0})};
+  const mk=(t,n,dis)=>{const b=el("button",null,t);b.type="button";b.disabled=dis;b.onclick=()=>go(n);return b};
+  P.append(mk("Назад",page-1,page<=1),el("span",null,`Страница ${page} из ${pages}`),mk("Вперёд",page+1,page>=pages));
+}
+async function toggle(item,b,id){
+  const nx=item.nextElementSibling;
+  if(nx&&nx.classList.contains("detail")){nx.remove();b.setAttribute("aria-expanded","false");return}
+  let d;try{d=await api("/api/parts/"+id)}catch(e){return}
+  const div=el("div","detail");
+  const dl=el("dl");
+  for(const[k,v]of Object.entries(d.specs)){dl.append(el("dt",null,k),el("dd",null,v))}
+  div.append(dl);
+  if(d.url){const a=el("a",null,"Все магазины и цены на hinnavaatlus.ee");a.href=d.url;a.target="_blank";a.rel="noopener";a.style.display="block";a.style.marginBottom="8px";div.append(a)}
+  if(d.history.length)div.append(el("p","meta",`Замеров цены: ${d.history.length}, последний: ${d.history[d.history.length-1].ts.slice(0,16).replace("T"," ")} UTC`));
+  else if(!d.prices.length)div.append(el("p","empty","Цен пока нет: запусти сбор цен."));
+  if(d.prices.length){
+    const t=el("table");const h=t.insertRow();["Продавец","Состояние","Цена"].forEach(x=>{const th=el("th",null,x);h.append(th)});
+    for(const r of d.prices){const tr=t.insertRow();[r.seller,r.condition==="used"?"бу":"новое",r.price+" "+r.currency].forEach(v=>tr.insertCell().textContent=v)}
+    div.append(t);
+  }
+  item.after(div);b.setAttribute("aria-expanded","true");
+}
+
+/* ---------- выбор для сравнения ---------- */
+function toast(msg){
+  const t=$("toast");t.textContent=msg;t.hidden=false;
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.hidden=true,4000);
+}
+function toggleSel(x){
+  if(sel.has(x.id)){sel.delete(x.id)}
+  else{
+    const first=sel.values().next().value;
+    if(first&&first.category!==x.category){toast(`Сравнивать можно детали одного типа (сейчас выбрано: ${first.category}). Очисти выбор, чтобы сравнить другой тип.`);return}
+    if(sel.size>=4){toast("В сравнении может быть до 4 деталей.");return}
+    sel.set(x.id,{id:x.id,name:x.name,category:x.category});
+  }
+  syncCmpButtons();renderTray();
+}
+function syncCmpButtons(){
+  document.querySelectorAll(".cmp").forEach(b=>{
+    const on=sel.has(Number(b.dataset.id));
+    b.setAttribute("aria-pressed",on);b.textContent=on?"✓ В сравнении":"+ Сравнить";
+  });
+}
+function renderTray(){
+  $("tray").hidden=sel.size===0;
+  const C=$("chips");C.replaceChildren();
+  for(const x of sel.values()){
+    const c=el("button","chip",x.name+" ×");c.type="button";c.title="Убрать из сравнения";
+    c.onclick=()=>{sel.delete(x.id);syncCmpButtons();renderTray()};C.append(c);
+  }
+  $("goCmp").disabled=sel.size<2;
+  $("goCmp").title=sel.size<2?"Выбери минимум 2 детали":"";
+}
+
+/* ---------- окно сравнения ---------- */
+const isNum=v=>typeof v==="number"||(typeof v==="string"&&/^\d+([.,]\d+)?$/.test(v.trim()));
+const toNum=v=>typeof v==="number"?v:parseFloat(v.replace(",","."));
+function bars(title,rows,fmt,lowerBetter,note){
+  const vals=rows.map(r=>r.value).filter(v=>v!=null);
+  if(vals.length<2)return null;
+  const max=Math.max(...vals)||1,best=lowerBetter?Math.min(...vals):Math.max(...vals);
+  const box=el("div","chart");box.append(el("h3",null,title));
+  for(const r of rows){
+    const row=el("div","bar");row.append(el("div","lbl",r.label));
+    const tr=el("div","track");
+    if(r.value!=null){
+      const f=el("div","fill"+(r.value===best?" best":""));
+      f.style.width=Math.max(2,r.value/max*100)+"%";
+      tr.append(f);
+    }
+    tr.append(el("span","val",r.value==null?"нет данных":fmt(r.value)));
+    row.append(tr);box.append(row);
+  }
+  if(note)box.append(el("p","note",note));
+  return box;
+}
+async function openCompare(){
+  if(sel.size<2)return;
+  const body=$("cmpbody");body.replaceChildren(el("p","empty","Загрузка…"));
+  $("cmpview").hidden=false;document.body.style.overflow="hidden";$("closeCmp").focus();
+  let parts;
+  try{parts=await Promise.all([...sel.keys()].map(id=>api("/api/parts/"+id)))}
+  catch(e){body.replaceChildren(el("p","empty","Не удалось загрузить данные для сравнения."));return}
+  renderCompare(parts);
+}
+function renderCompare(parts){
+  const body=$("cmpbody");body.replaceChildren();
+  $("cmptitle").textContent="Сравнение: "+parts[0].category;
+  // таблица
+  const keys=[];parts.forEach(p=>Object.keys(p.specs).forEach(k=>{if(!keys.includes(k)&&k!=="Описание")keys.push(k)}));
+  const prices=parts.map(p=>p.pnow).filter(v=>v!=null),minPrice=prices.length?Math.min(...prices):null;
+  const wrap=el("div","scroll"),t=el("table");
+  const head=t.insertRow();head.append(el("th",null,""));
+  parts.forEach(p=>{const th=el("th");if(p.url){const a=el("a",null,p.name);a.href=p.url;a.target="_blank";a.rel="noopener";th.append(a)}else th.textContent=p.name;head.append(th)});
+  const row=(label,fn,bestFn)=>{const tr=t.insertRow();tr.insertCell().textContent=label;parts.forEach(p=>{const td=tr.insertCell();td.textContent=fn(p);if(bestFn&&bestFn(p))td.className="best"})};
+  row("Подтип",p=>p.sub||"—");
+  if(parts.some(p=>p.year))row("Год",p=>p.year||"—");
+  keys.forEach(k=>row(k,p=>p.specs[k]??"—"));
+  row("Описание",p=>p.specs["Описание"]||"—");
+  row("Цена, от",p=>money(p.pnow),p=>p.pnow!=null&&p.pnow===minPrice&&prices.length>1);
+  wrap.append(t);body.append(wrap);
+  body.append(el("p","note","Характеристики берутся из описания магазина, поэтому возможны неточности и пропуски. Цена — минимальная по магазинам Эстонии (hinnavaatlus.ee)."));
+  // графики
+  const charts=[];
+  for(const k of keys){
+    const vals=parts.map(p=>p.specs[k]!=null&&isNum(p.specs[k])?toNum(p.specs[k]):null);
+    if(vals.filter(v=>v!=null).length>=2)charts.push(bars(k,parts.map((p,i)=>({label:p.name,value:vals[i]})),v=>String(v),false));
+  }
+  const shown=charts.filter(Boolean);
+  shown.forEach(c=>body.append(c));
+  if(!shown.length)body.append(el("p","note","Для этих деталей в базе пока нет числовых характеристик, поэтому графиков нет."));
+}
+function closeCompare(){$("cmpview").hidden=true;document.body.style.overflow="";$("goCmp").focus()}
+
+const debounced=()=>{clearTimeout(timer);timer=setTimeout(()=>load(),200)};
+$("q").oninput=debounced;$("yf").oninput=debounced;$("yt").oninput=debounced;
+$("cat").onchange=()=>{fillSub();load()};$("sub").onchange=()=>load();
+$("goCmp").onclick=openCompare;$("clrCmp").onclick=()=>{sel.clear();syncCmpButtons();renderTray()};
+$("closeCmp").onclick=closeCompare;
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("cmpview").hidden)closeCompare()});
+init();
+</script>
+</body>
+</html>
