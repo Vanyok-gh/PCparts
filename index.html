@@ -114,7 +114,7 @@ async function offlineApi(u){
     return {total:f.length,page,pages:Math.max(1,Math.ceil(f.length/per)),items:f.slice((page-1)*per,page*per)};
   }
   const m=path.match(/^\/api\/parts\/(\d+)$/);
-  if(m){const x=OFF.parts.find(y=>y.id===+m[1]);if(!x)throw new Error(404);return {...x,prices:[],history:(OFF.hist||{})[x.id]||[]}}
+  if(m){const x=OFF.parts.find(y=>y.id===+m[1]);if(!x)throw new Error(404);return {...x,prices:(OFF.prices||{})[x.id]||[],history:(OFF.hist||{})[x.id]||[]}}
   throw new Error(404);
 }
 
@@ -123,6 +123,8 @@ const api=offlineApi;
 const money=n=>n==null?"—":Number(n).toLocaleString("ru-RU",{maximumFractionDigits:2})+" €";
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
 let cats={},timer,toastTimer;
+// Бу-объявления: только ссылка на раздел okidoki (сортировка "сначала дешёвые"), данные оттуда мы не собираем.
+const OKI={"Видеокарта":"250609","Процессор":"2506","Материнская плата":"2506","Оперативная память":"2506","Корпус":"2506","Блок питания":"2506","Охлаждение":"2506","SSD":"2508","Жёсткий диск":"2508","Монитор":"2504"};
 const sel=new Map();
 
 async function init(){
@@ -176,15 +178,42 @@ async function toggle(item,b,id){
   const dl=el("dl");
   for(const[k,v]of Object.entries(d.specs)){dl.append(el("dt",null,k),el("dd",null,v))}
   div.append(dl);
-  if(d.url){const a=el("a",null,"Все магазины и цены на hinnavaatlus.ee");a.href=d.url;a.target="_blank";a.rel="noopener";a.style.display="block";a.style.marginBottom="8px";div.append(a)}
+  if(d.url){const a=el("a",null,d.url.includes("hind.ee")?"Страница товара на hind.ee":"Все магазины и цены на hinnavaatlus.ee");a.href=d.url;a.target="_blank";a.rel="noopener";a.style.display="block";a.style.marginBottom="8px";div.append(a)}
+  if(OKI[d.category]){const a=el("a","btn","Бу на okidoki →");a.href=`https://www.okidoki.ee/buy/${OKI[d.category]}/?sort=4`;a.target="_blank";a.rel="noopener noreferrer";a.style.cssText="display:inline-block;margin:0 0 10px;text-decoration:none;color:inherit";div.append(a)}
   if(d.history.length)div.append(el("p","meta",`Замеров цены: ${d.history.length}, последний: ${d.history[d.history.length-1].ts.slice(0,16).replace("T"," ")} UTC`));
   else if(!d.prices.length)div.append(el("p","empty","Цен пока нет: запусти сбор цен."));
-  if(d.prices.length){
-    const t=el("table");const h=t.insertRow();["Продавец","Состояние","Цена"].forEach(x=>{const th=el("th",null,x);h.append(th)});
-    for(const r of d.prices){const tr=t.insertRow();[r.seller,r.condition==="used"?"бу":"новое",r.price+" "+r.currency].forEach(v=>tr.insertCell().textContent=v)}
-    div.append(t);
-  }
+  if(d.prices.length)div.append(renderOffers(d.prices));
   item.after(div);b.setAttribute("aria-expanded","true");
+}
+
+function renderOffers(prices){
+  const box=el("div");
+  const bar=el("div");bar.style.cssText="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0";
+  const q=el("input");q.type="search";q.placeholder="Поиск магазина";q.setAttribute("aria-label","Поиск магазина");q.style.cssText="flex:1;min-width:140px";
+  const s=el("select");s.setAttribute("aria-label","Состояние");[["","Все"],["new","Новое"],["used","Бу"]].forEach(([v,t])=>s.add(new Option(t,v)));
+  bar.append(q,s);
+  const wrap=el("div","scroll"),t=el("table");
+  const head=t.createTHead().insertRow();["Магазин","Цена","Доставка","Срок"].forEach(x=>head.append(el("th",null,x)));
+  const body=t.createTBody();
+  const best=Math.min(...prices.map(r=>r.price));
+  const draw=()=>{
+    body.replaceChildren();
+    const f=q.value.trim().toLowerCase();
+    const rows=prices.filter(r=>(!f||String(r.seller).toLowerCase().includes(f))&&(!s.value||r.condition===s.value));
+    for(const r of rows){
+      const tr=body.insertRow(),c0=tr.insertCell();
+      if(r.url){const a=el("a",null,r.seller);a.href=r.url;a.target="_blank";a.rel="noopener noreferrer";c0.append(a)}else c0.textContent=r.seller;
+      if(r.condition==="used")c0.append(el("span","meta"," · бу"));
+      const c1=tr.insertCell();c1.textContent=money(r.price);if(r.price===best)c1.className="best";
+      if(r.note)c1.append(el("div","note",r.note));
+      tr.insertCell().textContent=r.shipping!=null?money(r.shipping):"—";
+      tr.insertCell().textContent=r.delivery||"—";
+    }
+    if(!rows.length){const td=body.insertRow().insertCell();td.colSpan=4;td.textContent="Ничего не найдено";td.className="empty"}
+  };
+  q.oninput=draw;s.onchange=draw;draw();
+  wrap.append(t);box.append(bar,wrap);
+  return box;
 }
 
 /* ---------- выбор для сравнения ---------- */
@@ -270,6 +299,7 @@ function renderCompare(parts){
   // графики
   const charts=[];
   for(const k of keys){
+    if(k==="Год выпуска")continue;
     const vals=parts.map(p=>p.specs[k]!=null&&isNum(p.specs[k])?toNum(p.specs[k]):null);
     if(vals.filter(v=>v!=null).length>=2)charts.push(bars(k,parts.map((p,i)=>({label:p.name,value:vals[i]})),v=>String(v),false));
   }
